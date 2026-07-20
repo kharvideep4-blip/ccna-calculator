@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --background: 216 60% 98%;
+    --foreground: 222 47% 11%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    --primary: 217 91% 55%;
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 213 60% 94%;
+    --secondary-foreground: 222 47% 20%;
+
+    --muted: 215 30% 95%;
+    --muted-foreground: 215 16% 42%;
+
+    --accent: 199 89% 48%;
+    --accent-foreground: 210 40% 98%;
+
+    --success: 152 69% 34%;
+    --success-foreground: 210 40% 98%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 216 34% 88%;
+    --input: 216 34% 88%;
+    --ring: 217 91% 55%;
+
+    --net-bit: 217 91% 55%;
+    --host-bit: 152 60% 38%;
+
+    --radius: 0.85rem;
+  }
+
+  .dark {
+    --background: 222 47% 6%;
+    --foreground: 210 40% 96%;
+
+    --card: 222 43% 9%;
+    --card-foreground: 210 40% 96%;
+
+    --popover: 222 43% 9%;
+    --popover-foreground: 210 40% 96%;
+
+    --primary: 217 91% 65%;
+    --primary-foreground: 222 47% 8%;
+
+    --secondary: 217 33% 16%;
+    --secondary-foreground: 210 40% 96%;
+
+    --muted: 217 33% 14%;
+    --muted-foreground: 215 20% 65%;
+
+    --accent: 199 89% 55%;
+    --accent-foreground: 222 47% 8%;
+
+    --success: 152 60% 45%;
+    --success-foreground: 222 47% 8%;
+
+    --destructive: 0 63% 55%;
+    --destructive-foreground: 210 40% 96%;
+
+    --border: 217 33% 18%;
+    --input: 217 33% 18%;
+    --ring: 217 91% 65%;
+
+    --net-bit: 213 94% 68%;
+    --host-bit: 152 60% 50%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    background-image:
+      radial-gradient(circle at 15% 0%, hsl(var(--primary) / 0.08), transparent 40%),
+      radial-gradient(circle at 100% 20%, hsl(var(--accent) / 0.06), transparent 35%);
+    background-attachment: fixed;
+  }
+}
+
+@layer utilities {
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-full;
+  }
+  .bit-chip {
+    @apply inline-flex items-center justify-center rounded-[4px] px-[3px] py-[2px] text-[13px] sm:text-sm font-mono font-medium leading-none transition-colors;
+  }
+}
