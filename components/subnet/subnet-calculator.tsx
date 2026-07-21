@@ -6,15 +6,18 @@ import { IpInputForm } from "./ip-input-form";
 import { ResultsGrid } from "./results-grid";
 import { BinaryView } from "./binary-view";
 import { HowWeCalculated } from "./how-we-calculated";
+import { IpClassCard } from "./ip-class-card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import {
   calculateSubnet,
   buildExplanation,
+  classifyIP,
   isValidIPv4,
   isValidCidr,
   type SubnetResult,
   type CalcExplanation,
+  type IPClassInfo,
 } from "@/lib/subnet";
 
 export function SubnetCalculator() {
@@ -23,6 +26,7 @@ export function SubnetCalculator() {
   const [error, setError] = React.useState<string | null>(null);
   const [result, setResult] = React.useState<SubnetResult | null>(null);
   const [explanation, setExplanation] = React.useState<CalcExplanation | null>(null);
+  const [classInfo, setClassInfo] = React.useState<IPClassInfo | null>(null);
   const [showBinary, setShowBinary] = React.useState(false);
 
   function handleCalculate() {
@@ -43,6 +47,7 @@ export function SubnetCalculator() {
     const calculated = calculateSubnet(trimmedIp, cidr);
     setResult(calculated);
     setExplanation(buildExplanation(trimmedIp, cidr, calculated));
+    setClassInfo(classifyIP(trimmedIp));
   }
 
   return (
@@ -56,8 +61,10 @@ export function SubnetCalculator() {
         onCalculate={handleCalculate}
       />
 
-      {result && explanation && (
+      {result && explanation && classInfo && (
         <>
+          <IpClassCard classInfo={classInfo} />
+
           <ResultsGrid result={result} />
 
           <div className="flex items-center justify-between rounded-xl border border-border bg-card px-5 py-4 shadow-sm animate-fade-in">

@@ -34,6 +34,22 @@ export interface CalcExplanation {
   steps: CalcStep[];
 }
 
+export type IPClass = "A" | "B" | "C" | "D" | "E";
+
+export interface IPClassInfo {
+  ipClass: IPClass;
+  firstOctetRange: [number, number];
+  defaultMask: string | null; // null for D/E, which have no classful mask
+  defaultCidr: number | null;
+  networkBitsClassful: number | null;
+  hostBitsClassful: number | null;
+  purpose: string;
+  isPrivate: boolean;
+  isLoopback: boolean;
+  isLinkLocal: boolean;
+  privateRange: string | null;
+}
+
 /** Validate a dotted-decimal IPv4 address string (accepts leading zeros like "192.168.001.1"). */
 export function isValidIPv4(ip: string): boolean {
   const parts = ip.trim().split(".");
@@ -214,6 +230,106 @@ export function buildExplanation(ip: string, cidr: number, result: SubnetResult)
   ];
 
   return { interestingOctetIndex, blockSize, blocks, chosenBlock, steps };
+}
+
+/**
+ * Classic classful addressing lookup, purely from the first octet — this predates
+ * CIDR and is unrelated to the /prefix the user picks in the calculator above.
+ * Still core CCNA / networking-fundamentals material, so it's calculated separately.
+ */
+export function classifyIP(ip: string): IPClassInfo {
+  const octets = ip.trim().split(".").map(Number);
+  const first = octets[0];
+  const second = octets[1] ?? 0;
+
+  let ipClass: IPClass;
+  let firstOctetRange: [number, number];
+  let defaultMask: string | null;
+  let defaultCidr: number | null;
+  let networkBitsClassful: number | null;
+  let hostBitsClassful: number | null;
+  let purpose: string;
+
+  if (first === 127) {
+    ipClass = "A";
+    firstOctetRange = [1, 126];
+    defaultMask = "255.0.0.0";
+    defaultCidr = 8;
+    networkBitsClassful = 8;
+    hostBitsClassful = 24;
+    purpose =
+      'Reserved for loopback testing (127.0.0.1 = "localhost") — technically inside the Class A range but never assigned to hosts.';
+  } else if (first >= 1 && first <= 126) {
+    ipClass = "A";
+    firstOctetRange = [1, 126];
+    defaultMask = "255.0.0.0";
+    defaultCidr = 8;
+    networkBitsClassful = 8;
+    hostBitsClassful = 24;
+    purpose = "Huge networks — a handful of orgs get 16.7M host addresses each (first bit of the octet is always 0).";
+  } else if (first >= 128 && first <= 191) {
+    ipClass = "B";
+    firstOctetRange = [128, 191];
+    defaultMask = "255.255.0.0";
+    defaultCidr = 16;
+    networkBitsClassful = 16;
+    hostBitsClassful = 16;
+    purpose = "Medium-to-large networks — 65,534 hosts each (first two bits of the octet are always 10).";
+  } else if (first >= 192 && first <= 223) {
+    ipClass = "C";
+    firstOctetRange = [192, 223];
+    defaultMask = "255.255.255.0";
+    defaultCidr = 24;
+    networkBitsClassful = 24;
+    hostBitsClassful = 8;
+    purpose = "Small networks — 254 hosts each, the most common classful size (first three bits are always 110).";
+  } else if (first >= 224 && first <= 239) {
+    ipClass = "D";
+    firstOctetRange = [224, 239];
+    defaultMask = null;
+    defaultCidr = null;
+    networkBitsClassful = null;
+    hostBitsClassful = null;
+    purpose = "Reserved for multicast groups, not individual hosts (first four bits are always 1110).";
+  } else {
+    ipClass = "E";
+    firstOctetRange = [240, 255];
+    defaultMask = null;
+    defaultCidr = null;
+    networkBitsClassful = null;
+    hostBitsClassful = null;
+    purpose = "Reserved for experimental/research use (first four bits are always 1111).";
+  }
+
+  const isLoopback = first === 127;
+  const isLinkLocal = first === 169 && second === 254;
+
+  let isPrivate = false;
+  let privateRange: string | null = null;
+  if (first === 10) {
+    isPrivate = true;
+    privateRange = "10.0.0.0/8";
+  } else if (first === 172 && second >= 16 && second <= 31) {
+    isPrivate = true;
+    privateRange = "172.16.0.0/12";
+  } else if (first === 192 && second === 168) {
+    isPrivate = true;
+    privateRange = "192.168.0.0/16";
+  }
+
+  return {
+    ipClass,
+    firstOctetRange,
+    defaultMask,
+    defaultCidr,
+    networkBitsClassful,
+    hostBitsClassful,
+    purpose,
+    isPrivate,
+    isLoopback,
+    isLinkLocal,
+    privateRange,
+  };
 }
 
 /** Generates a random private-range IPv4 + a beginner-friendly CIDR for practice mode. */
