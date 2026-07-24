@@ -7,7 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { generatePracticeQuestion, calculateSubnet, type SubnetResult } from "@/lib/subnet";
+import { Select } from "@/components/ui/select";
+import {
+  generatePracticeQuestion,
+  calculateSubnet,
+  type SubnetResult,
+  type PracticeClass,
+} from "@/lib/subnet";
 
 type FieldKey = "networkAddress" | "broadcastAddress" | "firstHost" | "lastHost";
 
@@ -30,9 +36,10 @@ export function PracticeQuestion() {
   const [answers, setAnswers] = React.useState<Record<FieldKey, string>>(emptyAnswers);
   const [checked, setChecked] = React.useState(false);
   const [correctResult, setCorrectResult] = React.useState<SubnetResult | null>(null);
+  const [practiceClass, setPracticeClass] = React.useState<PracticeClass>("random");
 
   function newQuestion() {
-    const q = generatePracticeQuestion();
+    const q = generatePracticeQuestion(practiceClass);
     setQuestion(q);
     setCorrectResult(calculateSubnet(q.ip, q.cidr));
     setAnswers(emptyAnswers);
@@ -58,10 +65,28 @@ export function PracticeQuestion() {
             <CardTitle>Practice Question</CardTitle>
             <CardDescription>Test yourself — get a random IP and work out the rest.</CardDescription>
           </div>
-          <Button variant="accent" onClick={newQuestion}>
-            <Dices className="h-4 w-4" />
-            {question ? "New Question" : "Generate Question"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-2">
+              <Label htmlFor="practice-class" className="text-xs text-muted-foreground">
+                IP Class
+              </Label>
+              <Select
+                id="practice-class"
+                className="h-9 w-auto min-w-[7.5rem] pr-8 text-xs"
+                value={practiceClass}
+                onChange={(e) => setPracticeClass(e.target.value as PracticeClass)}
+              >
+                <option value="random">Mixed (A/B/C)</option>
+                <option value="A">Class A</option>
+                <option value="B">Class B</option>
+                <option value="C">Class C</option>
+              </Select>
+            </div>
+            <Button variant="accent" onClick={newQuestion}>
+              <Dices className="h-4 w-4" />
+              {question ? "New Question" : "Generate Question"}
+            </Button>
+          </div>
         </div>
       </CardHeader>
 

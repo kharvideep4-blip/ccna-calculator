@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Binary as BinaryIcon } from "lucide-react";
+import Link from "next/link";
+import { Binary as BinaryIcon, Layers, ArrowRight } from "lucide-react";
 import { IpInputForm } from "./ip-input-form";
 import { ResultsGrid } from "./results-grid";
 import { BinaryView } from "./binary-view";
@@ -9,6 +10,7 @@ import { HowWeCalculated } from "./how-we-calculated";
 import { IpClassCard } from "./ip-class-card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { buttonVariants } from "@/components/ui/button";
 import {
   calculateSubnet,
   buildExplanation,
@@ -66,6 +68,22 @@ export function SubnetCalculator() {
           <IpClassCard classInfo={classInfo} />
 
           <ResultsGrid result={result} />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/30 bg-accent/5 px-5 py-4 shadow-sm animate-fade-in">
+            <div className="flex items-center gap-2.5">
+              <Layers className="h-4 w-4 text-accent" />
+              <p className="text-sm">
+                See every subnet in this network, not just this one block.
+              </p>
+            </div>
+            <Link
+              href={`/subnets?ip=${encodeURIComponent(result.ip)}&cidr=${result.cidr}`}
+              className={buttonVariants({ variant: "accent", size: "sm" })}
+            >
+              View All Subnets
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
 
           <div className="flex items-center justify-between rounded-xl border border-border bg-card px-5 py-4 shadow-sm animate-fade-in">
             <div className="flex items-center gap-2.5">

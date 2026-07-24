@@ -8,10 +8,12 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 
-// Common presets shown in the dropdown, plus classful defaults (A=/8, B=/16, C=/24)
-// so students can jump straight to a classful mask without typing it.
-const CIDR_OPTIONS = [8, 16, 24, 25, 26, 27, 28, 29, 30];
-const MANUAL_VALUE = "manual";
+const CIDR_OPTIONS = Array.from({ length: 33 }, (_, i) => i); // /0 through /32
+const CIDR_LABEL_HINT: Record<number, string> = {
+  8: " (Class A default)",
+  16: " (Class B default)",
+  24: " (Class C default)",
+};
 
 interface IpInputFormProps {
   ip: string;
@@ -23,45 +25,16 @@ interface IpInputFormProps {
 }
 
 export function IpInputForm({ ip, cidr, error, onIpChange, onCidrChange, onCalculate }: IpInputFormProps) {
-  // Whether the CIDR field is in free-typing "manual" mode vs. the preset dropdown.
-  // Starts in manual mode if the current cidr isn't one of the presets (e.g. restored state).
-  const [isManual, setIsManual] = React.useState(!CIDR_OPTIONS.includes(cidr));
-  // Local text buffer for the manual input, so the user can clear/retype without
-  // the field snapping back to a number on every keystroke.
-  const [manualText, setManualText] = React.useState(String(cidr));
-
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     onCalculate();
-  }
-
-  function handleSelectChange(value: string) {
-    if (value === MANUAL_VALUE) {
-      setIsManual(true);
-      setManualText(String(cidr));
-      return;
-    }
-    setIsManual(false);
-    onCidrChange(Number(value));
-  }
-
-  function handleManualChange(value: string) {
-    setManualText(value);
-    if (value.trim() === "") return;
-    const n = Number(value);
-    if (Number.isInteger(n) && n >= 0 && n <= 32) {
-      onCidrChange(n);
-    }
   }
 
   return (
     <Card className="animate-fade-up">
       <CardHeader>
         <CardTitle>IP Address &amp; CIDR</CardTitle>
-        <CardDescription>
-          Enter an IPv4 address and choose a subnet mask length — pick a preset or type any CIDR
-          from /0 to /32 (handy for Class A, B, or C).
-        </CardDescription>
+        <CardDescription>Enter an IPv4 address and choose a subnet mask length.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 sm:flex-row sm:items-end">
@@ -75,49 +48,17 @@ export function IpInputForm({ ip, cidr, error, onIpChange, onCidrChange, onCalcu
               onChange={(e) => onIpChange(e.target.value)}
             />
           </div>
-
-          <div className="w-full space-y-1.5 sm:w-40">
+          <div className="w-full space-y-1.5 sm:w-56">
             <Label htmlFor="cidr">CIDR</Label>
-            {isManual ? (
-              <div className="flex gap-1.5">
-                <div className="relative flex-1">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                    /
-                  </span>
-                  <Input
-                    id="cidr"
-                    inputMode="numeric"
-                    autoFocus
-                    placeholder="0-32"
-                    className="pl-6"
-                    value={manualText}
-                    onChange={(e) => handleManualChange(e.target.value)}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="shrink-0"
-                  title="Use preset dropdown instead"
-                  onClick={() => setIsManual(false)}
-                >
-                  ▾
-                </Button>
-              </div>
-            ) : (
-              <Select id="cidr" value={cidr} onChange={(e) => handleSelectChange(e.target.value)}>
-                {CIDR_OPTIONS.map((c) => (
-                  <option key={c} value={c}>
-                    /{c}
-                    {c === 8 ? " (Class A)" : c === 16 ? " (Class B)" : c === 24 ? " (Class C)" : ""}
-                  </option>
-                ))}
-                <option value={MANUAL_VALUE}>Custom / manual…</option>
-              </Select>
-            )}
+            <Select id="cidr" value={cidr} onChange={(e) => onCidrChange(Number(e.target.value))}>
+              {CIDR_OPTIONS.map((c) => (
+                <option key={c} value={c}>
+                  /{c}
+                  {CIDR_LABEL_HINT[c] ?? ""}
+                </option>
+              ))}
+            </Select>
           </div>
-
           <Button type="submit" size="lg" className="w-full sm:w-auto">
             <Calculator className="h-4 w-4" />
             Calculate

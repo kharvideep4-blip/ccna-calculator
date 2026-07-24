@@ -51,11 +51,9 @@ export function ResultsGrid({ result }: ResultsGridProps) {
           >
             <item.icon className="h-5 w-5" />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0">
             <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
-            <p className="break-words font-mono text-base font-semibold leading-snug tracking-tight sm:text-lg">
-              {item.value}
-            </p>
+            <p className="truncate font-mono text-lg font-semibold tracking-tight">{item.value}</p>
           </div>
         </Card>
       ))}

@@ -333,17 +333,152 @@ export function classifyIP(ip: string): IPClassInfo {
 }
 
 /** Generates a random private-range IPv4 + a beginner-friendly CIDR for practice mode. */
-export function generatePracticeQuestion(): { ip: string; cidr: number } {
+export type PracticeClass = "A" | "B" | "C" | "random";
+
+export function generatePracticeQuestion(practiceClass: PracticeClass = "C"): { ip: string; cidr: number } {
+  const chosenClass: "A" | "B" | "C" =
+    practiceClass === "random"
+      ? (["A", "B", "C"][Math.floor(Math.random() * 3)] as "A" | "B" | "C")
+      : practiceClass;
+
+  const rand = (max: number) => Math.floor(Math.random() * max);
+
+  if (chosenClass === "A") {
+    // Private Class A range: 10.0.0.0/8 — subnet from /9 up to /30
+    const cidrs = [9, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30];
+    const cidr = cidrs[rand(cidrs.length)];
+    const ip = [10, rand(256), rand(256), Math.max(1, rand(254) + 1)].join(".");
+    return { ip, cidr };
+  }
+
+  if (chosenClass === "B") {
+    // Private Class B range: 172.16.0.0/12 — subnet from /17 up to /30
+    const cidrs = [17, 18, 19, 20, 22, 24, 26, 28, 30];
+    const cidr = cidrs[rand(cidrs.length)];
+    const secondOctet = 16 + rand(16); // 16-31
+    const ip = [172, secondOctet, rand(256), Math.max(1, rand(254) + 1)].join(".");
+    return { ip, cidr };
+  }
+
+  // Class C — private range 192.168.0.0/16 — subnet from /24 up to /30
   const cidrs = [24, 25, 26, 27, 28, 29, 30];
-  const cidr = cidrs[Math.floor(Math.random() * cidrs.length)];
-  const octet2 = [0, 1, 2, 10, 16, 20, 30].concat([Math.floor(Math.random() * 254) + 1])[
-    Math.floor(Math.random() * 8)
-  ];
-  const ip = [
-    192,
-    168,
-    Math.max(1, Math.min(254, octet2)),
-    Math.floor(Math.random() * 254) + 1,
-  ].join(".");
+  const cidr = cidrs[rand(cidrs.length)];
+  const octet2 = [0, 1, 2, 10, 16, 20, 30].concat([rand(254) + 1])[rand(8)];
+  const ip = [192, 168, Math.max(1, Math.min(254, octet2)), rand(254) + 1].join(".");
   return { ip, cidr };
+}
+
+/**
+ * All-subnets listing: given an IP + CIDR, finds the classful "major" network the
+ * IP belongs to and divides it into every subnet of size /cidr, so a student can
+ * see every block's network/broadcast/first/last host — not just the one the IP
+ * falls in.
+ */
+export interface SubnetBlockSummary {
+  index: number;
+  networkAddress: string;
+  broadcastAddress: string;
+  firstHost: string;
+  lastHost: string;
+  usableHosts: number;
+}
+
+export interface AllSubnetsInfo {
+  majorNetwork: string;
+  majorCidr: number;
+  cidr: number;
+  subnetMask: string;
+  blockSize: number;
+  totalSubnets: number;
+  usableHostsPerSubnet: number;
+}
+
+export const MAX_LISTABLE_SUBNETS = 4096;
+
+/** Metadata about the full listing (total count, mask, etc) — cheap, no iteration. */
+export function getAllSubnetsInfo(ip: string, cidr: number): AllSubnetsInfo {
+  const classInfo = classifyIP(ip);
+  const majorCidr = classInfo.defaultCidr ?? cidr;
+
+  // If the chosen CIDR is at or above (shorter prefix than) the classful boundary,
+  // there's only one "subnet" to show: the network itself.
+  const effectiveMajorCidr = cidr <= majorCidr ? cidr : majorCidr;
+
+  const ipInt = ipToInt(ip);
+  const majorMaskInt = cidrToMaskInt(effectiveMajorCidr);
+  const majorNetworkInt = (ipInt & majorMaskInt) >>> 0;
+
+  const hostBits = 32 - cidr;
+  const totalSubnets = cidr <= effectiveMajorCidr ? 1 : Math.pow(2, cidr - effectiveMajorCidr);
+
+  const totalAddresses = Math.pow(2, hostBits);
+  const usableHostsPerSubnet =
+    cidr >= 31 ? (cidr === 32 ? 1 : 2) : Math.max(totalAddresses - 2, 0);
+
+  const maskOctets = intToOctets(cidrToMaskInt(cidr));
+  let interestingOctetIndex = maskOctets.findIndex((o) => o !== 255);
+  if (interestingOctetIndex === -1) interestingOctetIndex = 3;
+  const maskValueAtOctet = maskOctets[interestingOctetIndex];
+  const blockSize = maskValueAtOctet === 0 ? 256 : 256 - maskValueAtOctet;
+
+  return {
+    majorNetwork: `${intToIp(majorNetworkInt)}/${effectiveMajorCidr}`,
+    majorCidr: effectiveMajorCidr,
+    cidr,
+    subnetMask: cidrToMask(cidr),
+    blockSize,
+    totalSubnets,
+    usableHostsPerSubnet,
+  };
+}
+
+/**
+ * Computes just one page of subnet rows using direct arithmetic (no looping over
+ * the whole range), so even a huge total subnet count stays cheap to page through.
+ */
+export function getSubnetPage(
+  ip: string,
+  cidr: number,
+  page: number,
+  pageSize: number
+): { rows: SubnetBlockSummary[]; info: AllSubnetsInfo } {
+  const info = getAllSubnetsInfo(ip, cidr);
+  const ipInt = ipToInt(ip);
+  const majorMaskInt = cidrToMaskInt(info.majorCidr);
+  const majorNetworkInt = (ipInt & majorMaskInt) >>> 0;
+
+  const step = Math.pow(2, 32 - cidr);
+  const cappedTotal = Math.min(info.totalSubnets, MAX_LISTABLE_SUBNETS);
+  const start = page * pageSize;
+  const end = Math.min(start + pageSize, cappedTotal);
+
+  const rows: SubnetBlockSummary[] = [];
+  for (let i = start; i < end; i++) {
+    const networkInt = majorNetworkInt + i * step;
+    const broadcastInt = networkInt + step - 1;
+    let firstHostInt = networkInt + 1;
+    let lastHostInt = broadcastInt - 1;
+    let usableHosts = Math.max(step - 2, 0);
+
+    if (cidr === 32) {
+      firstHostInt = networkInt;
+      lastHostInt = networkInt;
+      usableHosts = 1;
+    } else if (cidr === 31) {
+      firstHostInt = networkInt;
+      lastHostInt = broadcastInt;
+      usableHosts = 2;
+    }
+
+    rows.push({
+      index: i,
+      networkAddress: intToIp(networkInt >>> 0),
+      broadcastAddress: intToIp(broadcastInt >>> 0),
+      firstHost: intToIp(firstHostInt >>> 0),
+      lastHost: intToIp(lastHostInt >>> 0),
+      usableHosts,
+    });
+  }
+
+  return { rows, info };
 }
